@@ -23,12 +23,26 @@ SessionLocal = sessionmaker(
 Base = declarative_base()
 
 
+EXPECTED_DATABASE_NAME = "data_trust_db"
+
+
 def get_db():
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+
+def initialize_database() -> None:
+    if engine.url.database != EXPECTED_DATABASE_NAME:
+        raise ValueError(
+            f"Database initialization is restricted to {EXPECTED_DATABASE_NAME}."
+        )
+
+    import app.models
+
+    Base.metadata.create_all(bind=engine, checkfirst=True)
 
 
 def test_db_connection():

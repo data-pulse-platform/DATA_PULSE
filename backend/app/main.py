@@ -1,10 +1,28 @@
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, status
-from app.database import test_db_connection
+from app.database import initialize_database, test_db_connection
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        initialize_database()
+    except Exception:
+        logger.error("Database initialization failed; application startup aborted.")
+        raise RuntimeError("Database initialization failed.") from None
+    yield
+
+
 app = FastAPI(
     title="Intelligent Data Trust Platform",
     description="Backend API for data ingestion, investigation and governance.",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 
