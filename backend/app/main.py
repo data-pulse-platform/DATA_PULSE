@@ -13,6 +13,7 @@ from app.routers.overview import router as overview_router
 from app.routers.assets import router as assets_router
 from app.routers.lineage import router as lineage_router
 from app.routers.monitoring import router as monitoring_router
+from app.routers.incidents import router as incidents_router
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ app.include_router(overview_router)
 app.include_router(assets_router)
 app.include_router(lineage_router)
 app.include_router(monitoring_router)
+app.include_router(incidents_router)
 
 
 @app.get("/")

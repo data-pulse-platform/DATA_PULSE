@@ -537,7 +537,74 @@ unevaluated, and incomplete-evaluation states are handled.
   batch list is filtered; the chart descriptions distinguish global from
   current-page data.
 
-## 12. Current status
+## 12. Phase 6: Incidents and Root Cause Analysis
 
-Phases 2–5 are implemented. Monitoring reuses stored data and existing read
-APIs, with no schema or dependency changes. Do not begin Phase 6 until approved.
+The Incidents page now uses persisted incident, evidence, and RCA data. The
+implementation adds only incident discovery reads; existing evidence, RCA,
+and review contracts remain unchanged. No database tables or columns were
+added.
+
+### Backend API
+
+Added:
+
+- `GET /incidents` with `search`, `severity`, `status`, `category`,
+  `start_at`, `end_at`, `limit` (default 25, max 100), and `offset`.
+  Search is case-insensitive across incident title/description and related
+  incident, batch, and asset identifiers/names. Date bounds are inclusive
+  against `detected_at`. The response contains filtered `items`/`total` and
+  explicitly global summary counts.
+- `GET /incidents/{incident_id}` with incident metadata, nullable related
+  batch/asset details, and an exact persisted `evidence_count`. When a direct
+  incident asset is absent, the batch's target asset is returned where
+  available.
+
+Invalid UUIDs, filters, date ranges, and pagination return 422; unknown
+incident IDs return 404. List reads use joined batch/asset queries, with no
+per-item related-data lookups.
+
+### Frontend
+
+The incident inventory provides global summary cards, search, severity,
+status, category and date filters, pagination, and detail navigation. The
+detail route displays incident/batch/asset metadata, evidence snapshots,
+analysis history, ranked findings, and persisted hypothesis-evidence links.
+Evidence is labeled supporting or contradicting only when the selected
+analysis contains the corresponding stored link; otherwise it remains general
+to that selected analysis.
+
+RCA runs only through the explicit Run RCA action. Scores are presented as
+evidence strength using the backend's interpretation, never as probability.
+Accept/reject reviews use the existing API, require the client-supplied
+reviewer UUID, require a note for rejection, and preserve append-only history.
+The interface states that reviewer identity is not authenticated and that
+RCA reviews are separate from governance.
+
+### Phase 6 verification and limitations
+
+- PostgreSQL-backed HTTP tests cover list search/filters/date bounds,
+  pagination/global summaries, batch-only asset fallback, details/evidence
+  counts, invalid and unknown IDs, evidence retrieval, RCA execution/history,
+  and append-only accept/reject review behavior.
+- Complete backend suite with PostgreSQL integrations: **97 passed**, 9
+  subtests passed; one existing Starlette/httpx TestClient deprecation warning.
+- `npm run build`: passed.
+- Browser checks used the Vite proxy and temporary PostgreSQL fixtures:
+  populated listing/search, incident detail, supporting evidence labels,
+  review history and rejection note validation, explicit RCA execution and
+  analysis history, empty/no-match states, and 404 retry were exercised. No
+  JavaScript runtime errors occurred in normal populated/empty flows. At
+  requested 390px and desktop viewport sizes, document scroll width matched
+  its client width. Expected HTTP 404 resource log entries appeared only in
+  the deliberate not-found check.
+- Temporary browser fixtures were removed and verified absent.
+- Evidence rows expose their stored snapshots; source message, severity, or
+  event details are shown only when those values exist in a snapshot. Review
+  APIs expose reviewer UUIDs, not display names. No authentication or
+  authorization was added.
+
+## 13. Current status
+
+Phases 2–6 are implemented. Phase 6 reuses existing evidence, RCA, and review
+services, with no database schema or dependency changes. Do not begin the next
+phase without approval.
