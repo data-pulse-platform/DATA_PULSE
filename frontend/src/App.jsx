@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import OverviewPage from "./pages/Overview/OverviewPage";
 import DataAssetsPage from "./pages/DataAssets/DataAssetsPage";
+import AssetDetailPage from "./pages/DataAssets/AssetDetailPage";
 import LineagePage from "./pages/Lineage/LineagePage";
 import MonitoringPage from "./pages/Monitoring/MonitoringPage";
 import IncidentsPage from "./pages/Incidents/IncidentsPage";
@@ -20,7 +21,10 @@ const titles = {
 
 export default function App() {
   const location = useLocation();
-  const [title, breadcrumb] = titles[location.pathname] ?? ["Overview", "Platform overview"];
+  const isAssetDetail = /^\/assets\/[^/]+$/.test(location.pathname);
+  const [title, breadcrumb] = isAssetDetail
+    ? ["Asset details", "Data Assets"]
+    : titles[location.pathname] ?? ["Overview", "Platform overview"];
 
   return (
     <Routes>
@@ -28,6 +32,7 @@ export default function App() {
         <Route path="/" element={<Navigate to="/overview" replace />} />
         <Route path="/overview" element={<OverviewPage />} />
         <Route path="/assets" element={<DataAssetsPage />} />
+        <Route path="/assets/:assetId" element={<AssetDetailPage />} />
         <Route path="/lineage" element={<LineagePage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/incidents" element={<IncidentsPage />} />

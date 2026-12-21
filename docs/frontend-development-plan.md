@@ -162,8 +162,8 @@ Implement incrementally and pause for review after each phase:
    findings.
 2. **Phase 2 — Overview:** implemented and verified; details are recorded in
    the Phase 2 implementation update below.
-3. **Phase 3 — Data Assets:** asset service, searchable/paginated list, detail
-   view, and batch relationships.
+3. **Phase 3 — Data Assets:** implemented and verified; details are recorded
+   in the Phase 3 implementation update below.
 4. **Phase 4 — Lineage:** lineage service and graph only after the backend
    returns real relationships.
 5. **Phase 5 — Monitoring:** jobs, batch summaries, reconciliation/quality,
@@ -261,8 +261,60 @@ the deployment to configure an appropriate CORS allowlist.
   had no horizontal overflow; sidebar computed color was `#191820`. The live
   API load produced no JavaScript runtime errors.
 
-## 9. Current status
+## 9. Phase 3 implementation update
 
-Phase 2 is complete. No database tables were added and existing endpoints and
-modules were left unchanged. The other six feature pages remain placeholders;
-proceed to Phase 3 only after separate approval.
+### Read-only API contracts
+
+Added `GET /assets` with `search`, `asset_type`, `source_system`,
+`criticality`, `classification`, `limit` (default 25, max 100), and `offset`
+(default 0) query parameters. Search is case-insensitive and partial across
+qualified name, source system, description, and UUID. Field filters match
+stored values. The response is `{ items, total, limit, offset }`; items include
+asset metadata, owner ID/name/email, creation/update timestamps, and the latest
+target-batch ID/status/timestamp when a target batch exists.
+
+Added `GET /assets/{asset_id}` with `batch_limit` (default 10, max 100) and
+`batch_offset` (default 0). It returns asset metadata, paginated batches where
+the asset is either source or target (including its role), the newest ingestion
+job, latest persisted reconciliation
+result, and latest persisted freshness/field-quality validation. The validation
+fields are the same response models used by the existing batch APIs.
+
+Missing batch, job, reconciliation, or quality-validation data is returned as
+`null` or an empty batch list. The latest batch status is the stored lifecycle
+status; `completed` is not presented as healthy. Validation APIs are only read
+and never execute checks during page load. Unknown IDs return 404 and invalid
+query parameters return 422.
+
+The backend reuses the existing models and `get_reconciliation` /
+`get_quality_validation` services. The reconciliation response conversion was
+extracted and shared with its existing routes without changing their response
+shape. No database tables or columns were added.
+
+### Frontend
+
+The Data Assets page provides search, asset-type/criticality/classification
+filters, pagination, owner and latest-batch metadata, and clickable asset names.
+The detail route shows metadata, paginated batches, the latest job, and actual
+reconciliation/freshness/field-quality results. Missing evaluations are
+explicitly shown as unevaluated. Empty, no-match, loading, retryable API error,
+and asset-not-found states are handled.
+
+### Phase 3 verification
+
+- PostgreSQL HTTP integration tests cover filtering, UUID/name search,
+  pagination, detail lookup, latest job/reconciliation/quality results,
+  unavailable validation data, 404, and invalid input.
+- Complete backend suite with PostgreSQL integrations: **84 passed**.
+- Frontend production build: passed.
+- Browser checks verified live API access through the Vite proxy, mocked list
+  and detail rendering, search no-match behavior, detail navigation, unavailable
+  results, retry after a transient 503, and asset-not-found handling. No
+  horizontal overflow or JavaScript runtime errors were observed.
+- Test fixtures were cleaned up by ID; no schema migration was needed.
+
+## 10. Current status
+
+Phases 2 and 3 are complete. No database tables were added and the existing
+Overview and batch API contracts remain unchanged. The other five feature
+pages remain placeholders; stop here until Phase 4 is separately approved.
