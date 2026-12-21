@@ -7,6 +7,7 @@ from app.database import initialize_database, test_db_connection
 from app.routers.ingestion import router as ingestion_router
 from app.routers.reconciliation import router as reconciliation_router
 from app.routers.quality_validation import router as quality_validation_router
+from app.routers.ingestion_logs import router as ingestion_logs_router
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ app = FastAPI(
 app.include_router(ingestion_router)
 app.include_router(reconciliation_router)
 app.include_router(quality_validation_router)
+app.include_router(ingestion_logs_router)
 
 
 @app.get("/")

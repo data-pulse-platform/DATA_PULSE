@@ -15,6 +15,12 @@ from app.models.assets import DataAsset, DataBatch
 from app.models.identity import AppUser
 from app.models.ingestion import IngestionJob
 from app.models.retail import RetailOrder
+from app.services.ingestion_logs import (
+    build_ingestion_context,
+    create_ingestion_failure_evidence,
+    log_ingestion_event,
+    resolve_ingestion_failure_incident,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -464,6 +470,37 @@ def _mark_job_failed(
         job.failure_code = failure_code
         job.failure_summary = failure_summary
 
+        duration_seconds = (
+            max((now - job.started_at).total_seconds(), 0)
+            if job.started_at is not None
+            else None
+        )
+        failure_log = log_ingestion_event(
+            db,
+            job=job,
+            severity="error",
+            event_code="INGESTION_FAILED",
+            message=failure_summary,
+            context=build_ingestion_context(
+                batch,
+                attempt_no=job.attempt_no,
+                records_read_count=job.records_read_count,
+                records_written_count=job.records_written_count,
+                duration_seconds=duration_seconds,
+                failure_code=failure_code,
+            ),
+            occurred_at=now,
+        )
+        create_ingestion_failure_evidence(
+            db,
+            batch=batch,
+            job=job,
+            job_log=failure_log,
+            failure_code=failure_code,
+            failure_summary=failure_summary,
+            occurred_at=now,
+        )
+
         if previous_received_count == 0 and previous_status not in {"completed", "partial"}:
             batch.status = "failed"
             batch.completed_at = now
@@ -503,6 +540,18 @@ def ingest_retail_scenario(
             attempt_no = job.attempt_no
             source_asset_id = source_asset.asset_id
             target_asset_id = target_asset.asset_id
+            log_ingestion_event(
+                db,
+                job=job,
+                severity="info",
+                event_code="INGESTION_STARTED",
+                message="Retail ingestion attempt started.",
+                context=build_ingestion_context(
+                    batch,
+                    attempt_no=job.attempt_no,
+                ),
+                occurred_at=now,
+            )
         attempt_committed = True
 
         orders = load_scenario_orders(scenario)
@@ -545,6 +594,25 @@ def ingest_retail_scenario(
             batch.received_record_count = len(orders)
             batch.status = config.batch_status
             batch.completed_at = completed_at
+            log_ingestion_event(
+                db,
+                job=job,
+                severity="info",
+                event_code="INGESTION_COMPLETED",
+                message="Retail ingestion attempt completed.",
+                context=build_ingestion_context(
+                    batch,
+                    attempt_no=job.attempt_no,
+                    records_read_count=len(orders),
+                    records_written_count=len(new_orders),
+                    duration_seconds=max(
+                        (completed_at - job.started_at).total_seconds(),
+                        0,
+                    ) if job.started_at is not None else None,
+                ),
+                occurred_at=completed_at,
+            )
+            resolve_ingestion_failure_incident(db, batch, completed_at)
 
         missing_record_count, shortfall_percentage = batch_metrics(
             config.expected_record_count,

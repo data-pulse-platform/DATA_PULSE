@@ -19,6 +19,7 @@ The current implementation includes a FastAPI backend and deterministic syntheti
 - Database models for quality, lineage, incidents, trust scores, and governance
 - Record reconciliation with missing-count, missing-percentage, duplicate, and volume anomaly detection
 - Batch freshness and retail field-quality validation
+- Structured ingestion lifecycle logs and incident evidence links
 
 ## Technology Stack
 
@@ -134,6 +135,9 @@ Open:
 | `GET` | `/batches/{batch_id}/reconciliation` | Retrieve a stored reconciliation result |
 | `POST` | `/batches/{batch_id}/quality-validation` | Run freshness and field-quality validation and store results |
 | `GET` | `/batches/{batch_id}/quality-validation` | Retrieve stored freshness and field-quality results |
+| `GET` | `/batches/{batch_id}/logs` | Retrieve chronological ingestion logs for a batch |
+| `GET` | `/incidents/{incident_id}/evidence` | Retrieve evidence linked to an incident |
+| `POST` | `/incidents/{incident_id}/evidence` | Link an existing batch or ingestion log as incident evidence |
 
 ## Asset Registration
 

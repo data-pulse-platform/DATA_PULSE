@@ -221,6 +221,8 @@ class RetailCsvAndRetryTests(unittest.TestCase):
         self.assertIn("/ingestions", paths)
         self.assertIn("/batches/{batch_id}", paths)
         self.assertIn("/ingestion-jobs", paths)
+        self.assertIn("/batches/{batch_id}/logs", paths)
+        self.assertIn("/incidents/{incident_id}/evidence", paths)
 
 
 if __name__ == "__main__":
