@@ -4,6 +4,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
 from app.database import initialize_database, test_db_connection
+from app.routers.ingestion import router as ingestion_router
+from app.routers.reconciliation import router as reconciliation_router
+from app.routers.quality_validation import router as quality_validation_router
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +27,9 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+app.include_router(ingestion_router)
+app.include_router(reconciliation_router)
+app.include_router(quality_validation_router)
 
 
 @app.get("/")

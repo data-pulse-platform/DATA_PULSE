@@ -26,6 +26,7 @@ EXPECTED_TABLES = {
     "trust_score",
     "governance_review",
     "governance_decision",
+    "retail_order",
 }
 
 

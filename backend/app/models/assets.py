@@ -144,6 +144,7 @@ class DataBatch(Base):
     consumption_records = relationship("BatchAssetConsumption", back_populates="batch")
     quality_results = relationship("QualityResult", back_populates="batch")
     incidents = relationship("Incident", back_populates="batch", foreign_keys="Incident.batch_id")
+    retail_orders = relationship("RetailOrder", back_populates="batch")
     evidence_records = relationship(
         "IncidentEvidence",
         back_populates="data_batch",
