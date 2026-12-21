@@ -11,6 +11,8 @@ from app.routers.ingestion_logs import router as ingestion_logs_router
 from app.routers.root_cause_analysis import router as root_cause_analysis_router
 from app.routers.overview import router as overview_router
 from app.routers.assets import router as assets_router
+from app.routers.lineage import router as lineage_router
+from app.routers.monitoring import router as monitoring_router
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,8 @@ app.include_router(ingestion_logs_router)
 app.include_router(root_cause_analysis_router)
 app.include_router(overview_router)
 app.include_router(assets_router)
+app.include_router(lineage_router)
+app.include_router(monitoring_router)
 
 
 @app.get("/")

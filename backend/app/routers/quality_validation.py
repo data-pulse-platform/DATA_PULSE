@@ -65,7 +65,7 @@ class QualityValidationResponse(BaseModel):
     evaluated_at: datetime
 
 
-def _to_response(result) -> QualityValidationResponse:
+def quality_validation_to_response(result) -> QualityValidationResponse:
     return QualityValidationResponse(
         batch_id=result.batch_id,
         batch_key=result.batch_key,
@@ -130,7 +130,7 @@ def run_quality_validation(
             incoming_records=request.incoming_records,
             schema_fields=request.schema_fields,
         )
-        return _to_response(result)
+        return quality_validation_to_response(result)
     except BatchNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from None
     except QualityValidationError as error:
@@ -149,7 +149,7 @@ def get_quality_validation_result(
 ):
     try:
         result = get_quality_validation(db, batch_id)
-        return _to_response(result)
+        return quality_validation_to_response(result)
     except BatchNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from None
     except QualityValidationError as error:

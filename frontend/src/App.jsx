@@ -12,7 +12,7 @@ import GovernancePage from "./pages/Governance/GovernancePage";
 const titles = {
   "/overview": ["Overview", "Platform overview"],
   "/assets": ["Data Assets", "Asset inventory"],
-  "/lineage": ["Lineage", "Data lineage"],
+  "/lineage": ["Data Lineage", "Data lineage"],
   "/monitoring": ["Monitoring", "Data monitoring"],
   "/incidents": ["Incidents", "Incident operations"],
   "/trust": ["Trust Center", "Trust and reliability"],

@@ -816,6 +816,17 @@ def get_quality_validation(db: Session, batch_id: UUID) -> QualityValidationResu
     if freshness_row is None or quality_row is None:
         raise QualityValidationError("Quality validation has not been run for this batch.")
 
+    return quality_validation_from_results(batch, freshness_row, quality_row)
+
+
+def quality_validation_from_results(
+    batch: DataBatch,
+    freshness_row: QualityResult | None,
+    quality_row: QualityResult | None,
+) -> QualityValidationResult:
+    if freshness_row is None or quality_row is None:
+        raise QualityValidationError("Quality validation has not been run for this batch.")
+
     freshness_observed = freshness_row.observed_value or {}
     source_updated_at = freshness_observed.get("source_updated_at")
     batch_ingestion_at = freshness_observed.get("batch_ingestion_at")

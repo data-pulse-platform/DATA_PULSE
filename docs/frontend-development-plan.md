@@ -313,8 +313,231 @@ and asset-not-found states are handled.
   horizontal overflow or JavaScript runtime errors were observed.
 - Test fixtures were cleaned up by ID; no schema migration was needed.
 
-## 10. Current status
+## 10. Phase 4 implementation update: Data Lineage
 
-Phases 2 and 3 are complete. No database tables were added and the existing
-Overview and batch API contracts remain unchanged. The other five feature
-pages remain placeholders; stop here until Phase 4 is separately approved.
+### Read-only API
+
+Added `GET /lineage` with these query parameters:
+
+- `asset_id`: filter to one existing asset; missing assets return 404.
+- `direction`: `upstream`, `downstream`, or `both` (default). With an asset
+  filter, upstream means relationships whose downstream endpoint is that
+  asset; downstream means relationships whose upstream endpoint is that asset.
+  A narrowed direction without `asset_id` returns 422.
+- `relationship_type`: exact filter for `derived_from`, `copied_from`,
+  `joins_with`, or `references`.
+- `include_inactive`: defaults to `false`; `true` includes historical and
+  future relationships.
+- `search`: partial, case-insensitive match over endpoint asset names, source
+  systems, and IDs.
+- `limit` (default 50, max 100) and `offset` (default 0).
+
+The response is `{ items, total, limit, offset, as_of }`. Each relationship
+includes its ID, endpoint IDs, nullable nested asset metadata and owner,
+relationship type, creation time, `valid_from`, `valid_to`, and `is_active`.
+`is_active` is computed at the returned database timestamp `as_of`: a
+relationship is active when `valid_from <= as_of` and `valid_to` is null or
+later than `as_of`. The default response includes active relationships only.
+Malformed UUIDs, unsupported filters, and invalid pagination return 422. An
+existing asset with no matching relationships returns an empty 200 response.
+
+The service queries the persisted relationship model and joins both endpoint
+assets and owners in one query. It does not derive edges from batches or names.
+Outer joins preserve relationship IDs if related metadata is absent; the
+existing foreign keys with `ON DELETE RESTRICT` prevent such orphaned rows
+under normal database operation. No schema changes were made.
+
+### Frontend
+
+The Lineage page now uses a custom responsive SVG graph; no visualization
+dependency was added. Nodes are deduplicated by asset ID, stored relationship
+records are represented as directed edges with arrowheads and type labels, and
+separate connected components are laid out independently. Distinct persisted
+relationship records remain distinct edges. Inactive edges use a dashed style.
+The graph is internally scrollable for panning and has a reset-view action.
+
+Search, relationship-type filtering, inactive visibility, and pagination use
+the API. Direction filtering is relative to the selected asset. Selecting a
+node reveals its available asset metadata, owner, and incoming/outgoing
+relationships from the displayed page. Loading, no-active-data, filter
+no-match, unavailable metadata, API error, and retry states are handled.
+
+### Phase 4 verification and limitations
+
+- PostgreSQL-backed lineage HTTP tests cover direction, multiple edges,
+  active/expired/future validity, filtering, pagination, empty results,
+  invalid parameters, not-found assets, and the existing foreign-key
+  protection against invalid asset references.
+- Complete backend suite with PostgreSQL integrations: **89 passed**, 9
+  subtests passed; one existing Starlette/httpx TestClient deprecation warning.
+- Frontend production build: passed.
+- Browser: live `GET /lineage` through the Vite proxy returned 200 and rendered
+  the real empty state. Mocked relationship records verified graph direction,
+  disconnected components, node selection/details, search and type filters,
+  inactive edges, loading, empty, and retry after an API error. Keyboard
+  selection worked and no JavaScript runtime errors were observed.
+- Desktop, tablet, and mobile viewport checks found no horizontal page
+  overflow. The graph itself remains horizontally scrollable for panning.
+- PostgreSQL test fixtures were removed; no lineage test owners, assets, or
+  relationships remain.
+- Assets with no stored lineage edge are not included by this relationship-only
+  endpoint. Detail-panel relationship counts describe the current paginated
+  page, not all relationships for that asset.
+
+## 11. Phase 5 implementation update: Monitoring
+
+### Read-only API
+
+Added `GET /monitoring` because the existing API has no batch inventory and
+the individual batch, evaluation, and log reads do not support an efficient
+filterable monitoring list.
+
+Supported query parameters:
+
+- `search`: partial case-insensitive match over batch identifiers/keys,
+  source/target asset identifiers/names, and any associated ingestion job ID.
+- `batch_id`: exact batch filter.
+- `asset_id`: batches connected to the asset as source or target.
+- `batch_status`: `pending`, `ingesting`, `completed`, `partial`, or `failed`.
+- `job_status`: status of the latest attempt, chosen by highest `attempt_no`.
+- `start_at` and `end_at`: inclusive bounds on `DataBatch.created_at`. Naive
+  timestamps are treated as UTC.
+- `limit` (default 25, max 100) and `offset` (default 0).
+
+Unknown batch or asset IDs return 404. Invalid UUIDs, status values, pagination,
+or a reversed timestamp range return 422. `total` is the number of matching
+batches before pagination. The response `summary` is global and is unaffected
+by filters: it includes total batches and all supported batch status counts,
+plus total ingestion attempts and all supported job status counts.
+
+Each paginated item includes batch IDs/key/status, source and target asset
+references, expected/received/missing counts, shortfall percentage, lifecycle
+timestamps, the latest job attempt, persisted reconciliation results, and
+persisted quality/freshness results. Evaluation subobjects use the existing
+read endpoint response shapes. Missing evaluations are `null` with an explicit
+`unevaluated` state; a partial freshness/field-quality pair is `null` with an
+`incomplete` state and is never represented as passed.
+
+Example response shape:
+
+```json
+{
+  "generated_at": "2026-02-02T12:00:00Z",
+  "summary": {
+    "scope": "global",
+    "total_batches": 12,
+    "batch_status_counts": {
+      "pending": 1,
+      "ingesting": 1,
+      "completed": 7,
+      "partial": 2,
+      "failed": 1
+    },
+    "total_jobs": 14,
+    "job_status_counts": {
+      "queued": 1,
+      "running": 1,
+      "succeeded": 8,
+      "partial": 1,
+      "failed": 2,
+      "cancelled": 1
+    }
+  },
+  "items": [
+    {
+      "batch_id": "UUID",
+      "batch_key": "stored-batch-key",
+      "status": "completed",
+      "source_asset": {
+        "asset_id": "UUID",
+        "qualified_name": "source.orders",
+        "source_system": "warehouse",
+        "asset_type": "table"
+      },
+      "target_asset": {
+        "asset_id": "UUID",
+        "qualified_name": "target.orders",
+        "source_system": "warehouse",
+        "asset_type": "table"
+      },
+      "expected_record_count": 10,
+      "received_record_count": 9,
+      "missing_record_count": 1,
+      "shortfall_percentage": 10.0,
+      "created_at": "2026-02-02T10:00:00Z",
+      "started_at": "2026-02-02T10:01:00Z",
+      "completed_at": "2026-02-02T10:05:00Z",
+      "latest_job": {
+        "ingestion_job_id": "UUID",
+        "batch_id": "UUID",
+        "attempt_no": 2,
+        "status": "succeeded"
+      },
+      "reconciliation": null,
+      "reconciliation_state": "unevaluated",
+      "quality_validation": null,
+      "quality_validation_state": "unevaluated"
+    }
+  ],
+  "total": 12,
+  "limit": 25,
+  "offset": 0
+}
+```
+
+The abbreviated `latest_job` above is the existing full
+`IngestionJobResponse` shape in actual responses. Reconciliation and quality
+responses are likewise the complete existing endpoint shapes when stored.
+The endpoint bulk-loads page jobs/evaluations and shares the existing
+persisted-result parsing helpers; it does not run reconciliation, validation,
+or ingestion. No table or column changes were made.
+
+The selected-batch panel uses existing `GET /ingestion-jobs?batch_id=...` for
+attempt history and `GET /batches/{batch_id}/logs?offset=&limit=` for
+chronological logs and expandable JSON context. The existing reconciliation
+and quality GET endpoints are preserved; their no-result responses remain
+unchanged.
+
+### Frontend
+
+Replaced the Monitoring placeholder with a live batch inventory, global
+summary cards, server-side search/status/asset/batch/date filters, pagination,
+and selected-batch details. Attempt history and logs are fetched only after
+selection. Monitoring performs reads only.
+
+Recharts was already a project dependency, so no package was added. The
+ingestion job status donut and summary cards use global counts. Quality status,
+reconciliation missing/duplicate counts, and the activity trend are explicitly
+scoped to the displayed batch page. The activity chart uses each batch's latest
+attempt timestamp and is omitted behind an informative state unless multiple
+queued dates are available. Loading, API error/retry, empty, no-match,
+unevaluated, and incomplete-evaluation states are handled.
+
+### Phase 5 verification and limitations
+
+- PostgreSQL HTTP integration tests cover summary/list data, latest-attempt
+  selection, full and incomplete evaluations, no evaluations, asset/job search,
+  batch/job-status/date filtering, pagination, invalid identifiers/statuses,
+  existing log retrieval, and cleanup.
+- Backend suite with PostgreSQL integrations: **92 passed**, 9 subtests
+  passed; one existing Starlette/httpx TestClient deprecation warning.
+- Frontend production build: passed; Vite split the Monitoring chart module
+  into a lazy-loaded chunk, with no chunk-size warning.
+- Browser verification used the live API through the Vite proxy and temporary
+  PostgreSQL fixtures that were removed afterward. Populated and empty states,
+  job-status filtering, selected-batch history, evaluation details, log context,
+  no-results, and retry after an API outage were exercised. No runtime console
+  errors occurred during normal operation. Desktop/mobile-sized checks found
+  no document-level horizontal overflow; the wide table remains internally
+  scrollable on narrow screens.
+- Fixture cleanup was verified: no temporary owners, assets, batches, jobs,
+  logs, quality checks, or quality results remained.
+- Attempt history uses the existing endpoint's maximum limit of 500; logs use
+  the existing offset/limit API. Global summary metrics remain global when the
+  batch list is filtered; the chart descriptions distinguish global from
+  current-page data.
+
+## 12. Current status
+
+Phases 2–5 are implemented. Monitoring reuses stored data and existing read
+APIs, with no schema or dependency changes. Do not begin Phase 6 until approved.

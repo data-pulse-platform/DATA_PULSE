@@ -376,6 +376,13 @@ def get_reconciliation(
     if result_row is None:
         raise ReconciliationError("Reconciliation has not been run for this batch.")
 
+    return reconciliation_from_result(batch, result_row)
+
+
+def reconciliation_from_result(
+    batch: DataBatch,
+    result_row: QualityResult,
+) -> ReconciliationResult:
     observed = result_row.observed_value or {}
     missing_percentage = (
         Decimal(str(observed["missing_percentage"]))
