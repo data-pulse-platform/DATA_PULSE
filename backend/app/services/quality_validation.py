@@ -1,5 +1,5 @@
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Iterable
 from uuid import UUID
@@ -105,26 +105,6 @@ def batch_ingestion_timestamp(batch: DataBatch) -> datetime | None:
     return None
 
 
-def infer_source_update_timestamp(
-    db: Session,
-    batch: DataBatch,
-) -> datetime | None:
-    latest_order_date = (
-        db.query(RetailOrder.order_date)
-        .filter_by(batch_id=batch.batch_id)
-        .order_by(RetailOrder.order_date.desc())
-        .limit(1)
-        .scalar()
-    )
-    if latest_order_date is None:
-        return None
-    if isinstance(latest_order_date, datetime):
-        return _as_utc(latest_order_date)
-    if isinstance(latest_order_date, date):
-        return datetime.combine(latest_order_date, time.min, tzinfo=timezone.utc)
-    return None
-
-
 def validate_freshness(
     source_updated_at: datetime | None,
     batch: DataBatch,
@@ -211,7 +191,7 @@ def count_duplicate_identifiers(records: Iterable[dict]) -> int:
 def validate_retail_record(record: dict) -> list[str]:
     issues: list[str] = []
 
-    for field in ("order_id", "customer_id", "product_id", "region", "order_status"):
+    for field in EXPECTED_RETAIL_SCHEMA_FIELDS:
         value = record.get(field)
         if value is None or (isinstance(value, str) and not value.strip()):
             issues.append(f"NULL_OR_EMPTY:{field}")
@@ -224,23 +204,39 @@ def validate_retail_record(record: dict) -> list[str]:
     if status is not None and str(status) not in VALID_ORDER_STATUSES:
         issues.append("INVALID_ORDER_STATUS")
 
+    quantity: int | None = None
     try:
-        quantity = int(record.get("quantity"))
-        if quantity <= 0:
+        quantity_value = Decimal(str(record.get("quantity")))
+        if (
+            not quantity_value.is_finite()
+            or quantity_value != quantity_value.to_integral_value()
+        ):
             issues.append("INVALID_QUANTITY")
-    except (TypeError, ValueError):
+        else:
+            quantity = int(quantity_value)
+            if quantity <= 0:
+                issues.append("INVALID_QUANTITY")
+    except (InvalidOperation, TypeError, ValueError):
         issues.append("INVALID_QUANTITY")
 
     try:
         unit_price = Decimal(str(record.get("unit_price")))
         total_amount = Decimal(str(record.get("total_amount")))
-        quantity = int(record.get("quantity"))
-        if not unit_price.is_finite() or unit_price < 0:
+        if (
+            not unit_price.is_finite()
+            or unit_price < 0
+            or unit_price.quantize(Decimal("0.01")) != unit_price
+        ):
             issues.append("INVALID_UNIT_PRICE")
-        if not total_amount.is_finite() or total_amount < 0:
+        if (
+            not total_amount.is_finite()
+            or total_amount < 0
+            or total_amount.quantize(Decimal("0.01")) != total_amount
+        ):
             issues.append("INVALID_TOTAL_AMOUNT")
         if (
-            unit_price.is_finite()
+            quantity is not None
+            and unit_price.is_finite()
             and total_amount.is_finite()
             and total_amount != unit_price * quantity
         ):
@@ -294,6 +290,7 @@ def validate_field_quality(
     duplicate_count = count_duplicate_identifiers(records)
     null_field_count = 0
     invalid_codes: dict[str, int] = {}
+    record_schema_differences = 0
 
     for record in records:
         record_issues = validate_retail_record(record)
@@ -302,6 +299,8 @@ def validate_field_quality(
                 null_field_count += 1
             else:
                 invalid_codes[issue] = invalid_codes.get(issue, 0) + 1
+        if records and set(record) != set(records[0]):
+            record_schema_differences += len(set(record) ^ set(records[0]))
 
     issues: list[ValidationIssue] = []
     if null_field_count:
@@ -325,6 +324,9 @@ def validate_field_quality(
             ))
 
     schema_field_count = 0
+    if schema_fields is None and incoming_records is not None and records:
+        schema_fields = set().union(*(set(record) for record in records))
+
     if schema_fields is not None:
         actual_fields = set(schema_fields)
         expected_fields = set(EXPECTED_RETAIL_SCHEMA_FIELDS)
@@ -344,6 +346,16 @@ def validate_field_quality(
                 description=f"Unexpected schema fields: {', '.join(unexpected)}.",
                 severity="warning",
             ))
+    if record_schema_differences:
+        schema_field_count += record_schema_differences
+        issues.append(ValidationIssue(
+            code="RECORD_SCHEMA_INCONSISTENT",
+            description=(
+                f"Input records have {record_schema_differences} field-level "
+                "schema difference(s) between rows."
+            ),
+            severity="critical",
+        ))
 
     invalid_value_count = sum(invalid_codes.values())
     if any(issue.severity == "critical" for issue in issues):
@@ -577,9 +589,6 @@ def validate_quality(
             raise BatchNotFoundError("Batch not found.")
 
         evaluated_at = _as_utc(evaluated_at or datetime.now(timezone.utc))
-        if source_updated_at is None:
-            source_updated_at = infer_source_update_timestamp(db, batch)
-
         freshness = validate_freshness(
             source_updated_at,
             batch,
@@ -695,7 +704,7 @@ def validate_quality(
             incident = _upsert_incident(
                 db,
                 batch,
-                "stale_data" if freshness.status == "failed" else "quality_violation",
+                "stale_data",
                 freshness_title,
                 _issue_details(freshness.issues),
                 "critical" if freshness.status == "failed" else "medium",
@@ -707,13 +716,6 @@ def validate_quality(
                 db,
                 batch,
                 "stale_data",
-                freshness_title,
-                evaluated_at,
-            )
-            _resolve_incident(
-                db,
-                batch,
-                "quality_violation",
                 freshness_title,
                 evaluated_at,
             )

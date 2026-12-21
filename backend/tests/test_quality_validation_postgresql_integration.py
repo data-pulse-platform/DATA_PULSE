@@ -12,7 +12,11 @@ from app.models.identity import AppUser
 from app.models.incidents import Incident, IncidentEvidence
 from app.models.quality import QualityCheck, QualityResult
 from app.models.retail import RetailOrder
-from app.services.quality_validation import validate_quality
+from app.services.quality_validation import (
+    EXPECTED_RETAIL_SCHEMA_FIELDS,
+    get_quality_validation,
+    validate_quality,
+)
 from app.services.reconciliation import reconcile_batch
 
 
@@ -162,7 +166,7 @@ class QualityPostgreSQLIntegrationTests(unittest.TestCase):
         stale_records = [
             {
                 "order_id": "ORD-MODULE8-001",
-                "customer_id": "CUST-00001",
+                "customer_id": None,
                 "product_id": "PROD-0001",
                 "order_date": "2026-01-01",
                 "quantity": 2,
@@ -173,7 +177,7 @@ class QualityPostgreSQLIntegrationTests(unittest.TestCase):
             },
             {
                 "order_id": "ORD-MODULE8-001",
-                "customer_id": "CUST-00001",
+                "customer_id": None,
                 "product_id": "PROD-0001",
                 "order_date": "2026-01-01",
                 "quantity": 2,
@@ -190,22 +194,17 @@ class QualityPostgreSQLIntegrationTests(unittest.TestCase):
             evaluated_at=evaluated_at,
             incoming_records=stale_records,
             schema_fields=[
-                "order_id",
-                "customer_id",
-                "product_id",
-                "order_date",
-                "quantity",
-                "unit_price",
-                "total_amount",
-                "region",
-                "order_status",
-            ],
+                field for field in EXPECTED_RETAIL_SCHEMA_FIELDS
+                if field != "product_id"
+            ] + ["unexpected_field"],
         )
         self.assertEqual(stale.status, "failed")
         self.assertEqual(stale.freshness.status, "failed")
         self.assertEqual(stale.field_quality.status, "failed")
         self.assertGreater(stale.field_quality.invalid_value_count, 0)
         self.assertEqual(stale.field_quality.duplicate_record_count, 1)
+        self.assertEqual(stale.field_quality.null_field_count, 2)
+        self.assertGreater(stale.field_quality.schema_field_count, 0)
 
         stale_repeat = validate_quality(
             self.db,
@@ -215,6 +214,11 @@ class QualityPostgreSQLIntegrationTests(unittest.TestCase):
             incoming_records=stale_records,
         )
         self.assertEqual(stale_repeat.status, "failed")
+
+        stored = get_quality_validation(self.db, batch.batch_id)
+        self.assertEqual(stored.status, "failed")
+        self.assertEqual(stored.freshness.state, "stale")
+        self.assertEqual(stored.field_quality.duplicate_record_count, 1)
 
         unresolved = (
             self.db.query(Incident)

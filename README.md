@@ -18,6 +18,7 @@ The current implementation includes a FastAPI backend and deterministic syntheti
 - Detection of conflicting stored orders
 - Database models for quality, lineage, incidents, trust scores, and governance
 - Record reconciliation with missing-count, missing-percentage, duplicate, and volume anomaly detection
+- Batch freshness and retail field-quality validation
 
 ## Technology Stack
 
@@ -215,7 +216,7 @@ development database and enable the integration suite:
 
 ```powershell
 $env:RUN_POSTGRESQL_INTEGRATION="1"
-python -m unittest discover -s tests -p "test_reconciliation_postgresql_integration.py" -v
+python -m unittest discover -s tests -p "test_*postgresql_integration.py" -v
 Remove-Item Env:RUN_POSTGRESQL_INTEGRATION
 ```
 
@@ -233,6 +234,8 @@ The tests cover:
 - Retry and conflict handling
 - API route registration
 - Append-only governance decisions
+- Freshness boundaries and quality validation
+- PostgreSQL result, incident, and evidence persistence
 
 ## Current Status
 
@@ -246,12 +249,13 @@ Implemented:
 - Batch, attempt, retry, and shortfall tracking
 - API endpoints
 - Unit tests
+- Record reconciliation and anomaly detection
+- Freshness and retail field-quality validation
 
 Not yet implemented:
 
 - Frontend application
 - Authentication and authorization middleware
-- Complete quality-check execution
 - Incident creation workflows
 - Trust-score calculation service
 - Governance workflow API
