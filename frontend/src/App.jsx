@@ -8,6 +8,7 @@ import MonitoringPage from "./pages/Monitoring/MonitoringPage";
 import IncidentsPage from "./pages/Incidents/IncidentsPage";
 import IncidentDetailPage from "./pages/Incidents/IncidentDetailPage";
 import TrustCenterPage from "./pages/TrustCenter/TrustCenterPage";
+import TrustAssetDetailPage from "./pages/TrustCenter/TrustAssetDetailPage";
 import GovernancePage from "./pages/Governance/GovernancePage";
 
 const titles = {
@@ -24,11 +25,14 @@ export default function App() {
   const location = useLocation();
   const isAssetDetail = /^\/assets\/[^/]+$/.test(location.pathname);
   const isIncidentDetail = /^\/incidents\/[^/]+$/.test(location.pathname);
+  const isTrustAssetDetail = /^\/trust\/assets\/[^/]+$/.test(location.pathname);
   const [title, breadcrumb] = isAssetDetail
     ? ["Asset details", "Data Assets"]
     : isIncidentDetail
       ? ["Incident investigation", "Incidents"]
-      : titles[location.pathname] ?? ["Overview", "Platform overview"];
+      : isTrustAssetDetail
+        ? ["Trust assessment", "Trust Center"]
+        : titles[location.pathname] ?? ["Overview", "Platform overview"];
 
   return (
     <Routes>
@@ -42,6 +46,7 @@ export default function App() {
         <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/incidents/:incidentId" element={<IncidentDetailPage />} />
         <Route path="/trust" element={<TrustCenterPage />} />
+        <Route path="/trust/assets/:assetId" element={<TrustAssetDetailPage />} />
         <Route path="/governance" element={<GovernancePage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Route>
