@@ -20,6 +20,7 @@ The current implementation includes a FastAPI backend and deterministic syntheti
 - Record reconciliation with missing-count, missing-percentage, duplicate, and volume anomaly detection
 - Batch freshness and retail field-quality validation
 - Structured ingestion lifecycle logs and incident evidence links
+- Deterministic, evidence-linked root cause analysis with append-only human reviews
 
 ## Technology Stack
 
@@ -138,6 +139,13 @@ Open:
 | `GET` | `/batches/{batch_id}/logs` | Retrieve chronological ingestion logs for a batch |
 | `GET` | `/incidents/{incident_id}/evidence` | Retrieve evidence linked to an incident |
 | `POST` | `/incidents/{incident_id}/evidence` | Link an existing batch or ingestion log as incident evidence |
+| `POST` | `/incidents/{incident_id}/rca` | Run and persist a deterministic root cause analysis |
+| `GET` | `/incidents/{incident_id}/rca` | Retrieve the latest RCA findings |
+| `GET` | `/incidents/{incident_id}/rca/analyses` | List retained RCA runs |
+| `GET` | `/rca/analyses/{analysis_id}` | Retrieve findings from a specific RCA run |
+| `GET` | `/rca/analyses/{analysis_id}/evidence` | Retrieve evidence snapshots collected by an RCA run |
+| `POST` | `/rca/analyses/{analysis_id}/hypotheses/{hypothesis_id}/reviews` | Record an append-only human review |
+| `GET` | `/rca/analyses/{analysis_id}/hypotheses/{hypothesis_id}/reviews` | Retrieve human review history |
 
 ## Asset Registration
 
@@ -202,6 +210,7 @@ The main model areas are:
 - Ingestion: ingestion jobs and job logs
 - Quality: quality checks and results
 - Incidents: incidents, evidence, hypotheses, and evidence links
+- RCA: versioned analyses, per-run evidence snapshots, ranked hypotheses, and review history
 - Governance: trust scores, reviews, and append-only decisions
 - Retail: retail order records associated with batches
 
@@ -238,6 +247,11 @@ The tests cover:
 - Retry and conflict handling
 - API route registration
 - Append-only governance decisions
+- Deterministic RCA rules, source deduplication, per-run history, inconclusive outcomes, and human reviews
+
+See [Module 10 RCA documentation](docs/module10-root-cause-analysis.md) for
+the scoring methodology, authentication limitation, migration/rollback steps,
+and PostgreSQL integration-test command.
 - Freshness boundaries and quality validation
 - PostgreSQL result, incident, and evidence persistence
 

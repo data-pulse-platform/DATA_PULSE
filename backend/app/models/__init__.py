@@ -11,6 +11,7 @@ from app.models.identity import AppUser, UserRole
 from app.models.incidents import Incident, IncidentEvidence, IncidentHypothesis, HypothesisEvidence
 from app.models.ingestion import IngestionJob, JobLog
 from app.models.quality import QualityCheck, QualityResult
+from app.models.root_cause import RCAAnalysis, RCAAnalysisEvidence, RCAReviewDecision
 from app.models.retail import RetailOrder
 
 __all__ = [
@@ -31,6 +32,9 @@ __all__ = [
     "LineageRelationship",
     "QualityCheck",
     "QualityResult",
+    "RCAAnalysis",
+    "RCAAnalysisEvidence",
+    "RCAReviewDecision",
     "RetailOrder",
     "TrustScore",
     "UserRole",

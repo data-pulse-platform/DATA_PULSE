@@ -23,6 +23,9 @@ EXPECTED_TABLES = {
     "incident_evidence",
     "incident_hypothesis",
     "hypothesis_evidence",
+    "rca_analysis",
+    "rca_analysis_evidence",
+    "rca_review_decision",
     "trust_score",
     "governance_review",
     "governance_decision",
@@ -105,6 +108,56 @@ class ModelMetadataTests(unittest.TestCase):
                 session.execute(update(models.GovernanceDecision).values(note="changed"))
             with self.assertRaisesRegex(ValueError, "append-only"):
                 session.execute(delete(models.GovernanceDecision))
+
+    def test_rca_review_decisions_are_append_only(self):
+        decision = models.RCAReviewDecision.__table__
+        self.assertTrue(
+            any(
+                constraint.name == "uq_rca_review_decision_sequence"
+                for constraint in decision.constraints
+            )
+        )
+        self.assertIn("hypothesis_id", decision.c)
+        self.assertIn("actor_user_id", decision.c)
+        mapper = inspect(models.RCAReviewDecision)
+        state = inspect(models.RCAReviewDecision())
+        for event_name in ("before_update", "before_delete"):
+            listeners = list(getattr(mapper.dispatch, event_name))
+            self.assertTrue(listeners)
+            with self.assertRaisesRegex(ValueError, "append-only"):
+                listeners[0](mapper, None, state)
+
+        with Session() as session:
+            with self.assertRaisesRegex(ValueError, "append-only"):
+                session.execute(update(models.RCAReviewDecision).values(note="changed"))
+            with self.assertRaisesRegex(ValueError, "append-only"):
+                session.execute(delete(models.RCAReviewDecision))
+
+    def test_rca_analysis_has_separate_per_run_hypotheses_and_evidence(self):
+        analysis = models.RCAAnalysis.__table__
+        self.assertIn("incident_id", analysis.c)
+        self.assertIn("rule_version", analysis.c)
+        self.assertIn("conclusion", analysis.c)
+        self.assertIn("analysis_id", models.IncidentHypothesis.__table__.c)
+        self.assertIn("analysis_id", models.RCAAnalysisEvidence.__table__.c)
+        self.assertIn("evidence_id", models.RCAAnalysisEvidence.__table__.c)
+
+    def test_rca_runs_and_evidence_snapshots_are_append_only(self):
+        for model in (models.RCAAnalysis, models.RCAAnalysisEvidence):
+            mapper = inspect(model)
+            state = inspect(model())
+            for event_name in ("before_update", "before_delete"):
+                listeners = list(getattr(mapper.dispatch, event_name))
+                self.assertTrue(listeners)
+                with self.assertRaisesRegex(ValueError, "append-only"):
+                    listeners[0](mapper, None, state)
+
+        with Session() as session:
+            for model in (models.RCAAnalysis, models.RCAAnalysisEvidence):
+                with self.assertRaisesRegex(ValueError, "append-only"):
+                    session.execute(update(model).values())
+                with self.assertRaisesRegex(ValueError, "append-only"):
+                    session.execute(delete(model))
 
 
 if __name__ == "__main__":

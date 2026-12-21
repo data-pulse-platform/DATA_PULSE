@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, Numeric, String, Text, text
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, Numeric, String, Text, event, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -79,6 +79,7 @@ class Incident(Base):
     )
     evidence = relationship("IncidentEvidence", back_populates="incident")
     hypotheses = relationship("IncidentHypothesis", back_populates="incident")
+    rca_analyses = relationship("RCAAnalysis", back_populates="incident")
 
 
 class IncidentEvidence(Base):
@@ -177,6 +178,11 @@ class IncidentHypothesis(Base):
         ForeignKey("incident.incident_id", ondelete="RESTRICT"),
         nullable=False,
     )
+    analysis_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("rca_analysis.analysis_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     cause_code = Column(Text, nullable=False)
     explanation = Column(Text, nullable=False)
     confidence = Column(Numeric(5, 4), nullable=False)
@@ -201,16 +207,23 @@ class IncidentHypothesis(Base):
             name="ck_incident_hypothesis_generated_by",
         ),
         Index("ix_hypothesis_incident_confidence", "incident_id", text("confidence DESC")),
+        Index("ix_hypothesis_analysis_confidence", "analysis_id", text("confidence DESC")),
         Index("ix_hypothesis_created_by", "created_by_user_id"),
     )
 
     incident = relationship("Incident", back_populates="hypotheses")
+    analysis = relationship("RCAAnalysis", back_populates="hypotheses")
     created_by = relationship(
         "AppUser",
         back_populates="created_hypotheses",
         foreign_keys=[created_by_user_id],
     )
     evidence_links = relationship("HypothesisEvidence", back_populates="hypothesis")
+    review_decisions = relationship(
+        "RCAReviewDecision",
+        back_populates="hypothesis",
+        order_by="RCAReviewDecision.sequence_no",
+    )
 
 
 class HypothesisEvidence(Base):
@@ -246,3 +259,17 @@ class HypothesisEvidence(Base):
 
     hypothesis = relationship("IncidentHypothesis", back_populates="evidence_links")
     evidence = relationship("IncidentEvidence", back_populates="hypothesis_links")
+
+
+@event.listens_for(IncidentHypothesis, "before_update")
+def _prevent_automated_rca_hypothesis_update(*args):
+    target = args[-1]
+    if target.analysis_id is not None and target.generated_by == "rule":
+        raise ValueError("Automated RCA findings are immutable.")
+
+
+@event.listens_for(IncidentHypothesis, "before_delete")
+def _prevent_automated_rca_hypothesis_delete(*args):
+    target = args[-1]
+    if target.analysis_id is not None and target.generated_by == "rule":
+        raise ValueError("Automated RCA findings are immutable.")

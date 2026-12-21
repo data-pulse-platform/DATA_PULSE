@@ -73,6 +73,11 @@ class AppUser(Base):
         back_populates="actor",
         foreign_keys="GovernanceDecision.actor_user_id",
     )
+    rca_review_decisions = relationship(
+        "RCAReviewDecision",
+        back_populates="actor",
+        foreign_keys="RCAReviewDecision.actor_user_id",
+    )
 
 
 Index("uq_app_user_email_lower", func.lower(AppUser.email), unique=True)

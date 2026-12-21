@@ -26,6 +26,9 @@ EXPECTED_TABLES = {
     "incident_evidence",
     "incident_hypothesis",
     "hypothesis_evidence",
+    "rca_analysis",
+    "rca_analysis_evidence",
+    "rca_review_decision",
     "trust_score",
     "governance_review",
     "governance_decision",
@@ -65,6 +68,17 @@ class DatabaseInitializationTests(unittest.TestCase):
 
 
 class FastAPILifespanAndEndpointTests(unittest.TestCase):
+    def test_module10_rca_routes_are_registered(self):
+        paths = main.app.openapi()["paths"]
+        self.assertIn("/incidents/{incident_id}/rca", paths)
+        self.assertIn("/incidents/{incident_id}/rca/analyses", paths)
+        self.assertIn("/rca/analyses/{analysis_id}", paths)
+        self.assertIn("/rca/analyses/{analysis_id}/evidence", paths)
+        self.assertIn(
+            "/rca/analyses/{analysis_id}/hypotheses/{hypothesis_id}/reviews",
+            paths,
+        )
+
     def test_lifespan_initializes_database(self):
         with patch.object(main, "initialize_database") as initialize:
             asyncio.run(self._run_lifespan())
