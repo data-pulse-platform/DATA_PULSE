@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { RefreshCw, Search, X } from "lucide-react";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
@@ -124,7 +125,22 @@ function AssetDetails({ asset, relationships }) {
         </StatusBadge>
       </div>
 
-      <dl className="mt-5 grid gap-3 border-t border-zinc-100 pt-4">
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-zinc-100 pt-4">
+        <Link
+          to={`/assets/${asset.id}`}
+          className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-600 text-ink hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9A86C3]"
+        >
+          Open asset detail
+        </Link>
+        <Link
+          to={`/trust/assets/${asset.id}`}
+          className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-600 text-ink hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9A86C3]"
+        >
+          Trust assessment
+        </Link>
+      </div>
+
+      <dl className="mt-4 grid gap-3">
         <div>
           <dt className="text-xs font-600 text-zinc-400">Source system</dt>
           <dd className="mt-1 break-words text-sm text-ink">

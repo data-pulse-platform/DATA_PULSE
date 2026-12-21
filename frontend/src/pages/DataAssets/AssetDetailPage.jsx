@@ -105,7 +105,18 @@ export default function AssetDetailPage() {
   }, [loadDetail, reloadKey]);
 
   const batchColumns = [
-    { key: "batch_key", label: "Batch" },
+    {
+      key: "batch_key",
+      label: "Batch",
+      render: (batchKey, batch) => (
+        <Link
+          to={`/monitoring?batch_id=${batch.batch_id}`}
+          className="font-600 text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8D79B8]"
+        >
+          {batchKey}
+        </Link>
+      ),
+    },
     {
       key: "asset_role",
       label: "Relationship",
@@ -142,13 +153,21 @@ export default function AssetDetailPage() {
         title={detail?.qualified_name ?? "Asset details"}
         description="Asset metadata, ingestion activity, and persisted validation results."
         action={
-          <Link
-            to="/assets"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
-          >
-            <ArrowLeft size={15} />
-            All assets
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/trust/assets/${assetId}`}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
+            >
+              Trust assessment
+            </Link>
+            <Link
+              to="/assets"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
+            >
+              <ArrowLeft size={15} />
+              All assets
+            </Link>
+          </div>
         }
       />
 

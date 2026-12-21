@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCw, Search } from "lucide-react";
 import DataTable from "../../components/common/DataTable";
 import ErrorState from "../../components/common/ErrorState";
@@ -86,12 +86,19 @@ const controlClass =
   "h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-ink outline-none focus:border-[#9B89C1] focus:ring-2 focus:ring-[#C7B6E5]/40";
 
 export default function IncidentsPage() {
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [filterDraft, setFilterDraft] = useState(EMPTY_FILTERS);
-  const [activeFilters, setActiveFilters] = useState({});
+  const [filterDraft, setFilterDraft] = useState(() => ({
+    ...EMPTY_FILTERS,
+    search: searchParams.get("search") ?? "",
+  }));
+  const [activeFilters, setActiveFilters] = useState(() => {
+    const initialSearch = searchParams.get("search");
+    return initialSearch ? { search: initialSearch } : {};
+  });
   const [offset, setOffset] = useState(0);
   const requestRef = useRef(null);
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCw, Search } from "lucide-react";
 import DataTable from "../../components/common/DataTable";
 import EmptyState from "../../components/common/EmptyState";
@@ -52,6 +53,13 @@ function statusTone(status) {
 }
 
 function errorMessage(error) {
+  if (error.response?.status === 404) {
+    return {
+      title: "Identifier not found",
+      description:
+        "No batch or asset matches the identifier in this link. Clear the filters to see all batches.",
+    };
+  }
   if (error.response) {
     return {
       title: "Monitoring data could not be loaded",
@@ -80,16 +88,40 @@ function toApiFilters(filters) {
   return params;
 }
 
+function filtersFromParams(searchParams) {
+  const next = {};
+  const batchId = searchParams.get("batch_id");
+  const assetId = searchParams.get("asset_id");
+  if (batchId) next.batch_id = batchId;
+  if (assetId) next.asset_id = assetId;
+  return next;
+}
+
 export default function MonitoringPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [filterDraft, setFilterDraft] = useState(EMPTY_FILTERS);
-  const [activeFilters, setActiveFilters] = useState({});
+  const [filterDraft, setFilterDraft] = useState(() => ({
+    ...EMPTY_FILTERS,
+    batch_id: searchParams.get("batch_id") ?? "",
+    asset_id: searchParams.get("asset_id") ?? "",
+  }));
+  const [activeFilters, setActiveFilters] = useState(() => filtersFromParams(searchParams));
   const [offset, setOffset] = useState(0);
   const [selectedBatchId, setSelectedBatchId] = useState(null);
   const requestRef = useRef(null);
+
+  const syncFiltersToUrl = useCallback(
+    (filters) => {
+      const params = new URLSearchParams();
+      if (filters.batch_id) params.set("batch_id", filters.batch_id);
+      if (filters.asset_id) params.set("asset_id", filters.asset_id);
+      setSearchParams(params, { replace: true });
+    },
+    [setSearchParams],
+  );
 
   const loadMonitoring = useCallback(
     async (background = false) => {
@@ -128,6 +160,31 @@ export default function MonitoringPage() {
     return () => requestRef.current?.abort();
   }, [loadMonitoring]);
 
+  useEffect(() => {
+    setActiveFilters((current) => {
+      const next = { ...current };
+      const batchId = searchParams.get("batch_id");
+      const assetId = searchParams.get("asset_id");
+      if (batchId) next.batch_id = batchId;
+      else delete next.batch_id;
+      if (assetId) next.asset_id = assetId;
+      else delete next.asset_id;
+      if (
+        (current.batch_id ?? null) === (next.batch_id ?? null) &&
+        (current.asset_id ?? null) === (next.asset_id ?? null)
+      ) {
+        return current;
+      }
+      return next;
+    });
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!activeFilters.batch_id || !data) return;
+    const match = data.items?.find((item) => item.batch_id === activeFilters.batch_id);
+    if (match) setSelectedBatchId(match.batch_id);
+  }, [data, activeFilters.batch_id]);
+
   function updateFilter(event) {
     const { name, value } = event.target;
     setFilterDraft((current) => ({ ...current, [name]: value }));
@@ -137,7 +194,9 @@ export default function MonitoringPage() {
     event.preventDefault();
     setSelectedBatchId(null);
     setOffset(0);
-    setActiveFilters(toApiFilters(filterDraft));
+    const next = toApiFilters(filterDraft);
+    setActiveFilters(next);
+    syncFiltersToUrl(next);
   }
 
   function clearFilters() {
@@ -145,6 +204,7 @@ export default function MonitoringPage() {
     setActiveFilters({});
     setSelectedBatchId(null);
     setOffset(0);
+    syncFiltersToUrl({});
   }
 
   const rows = data?.items ?? [];
@@ -162,6 +222,12 @@ export default function MonitoringPage() {
         <div className="max-w-56 whitespace-normal">
           <p className="font-600 text-ink">{batchKey}</p>
           <p className="mt-1 break-all text-xs text-zinc-400">{row.batch_id}</p>
+          <Link
+            to={`/incidents?search=${row.batch_id}`}
+            className="mt-1 inline-block text-xs font-600 text-[#65558A] underline decoration-[#C7B6E5] underline-offset-4 hover:text-ink"
+          >
+            Related incidents
+          </Link>
         </div>
       ),
     },
@@ -170,9 +236,27 @@ export default function MonitoringPage() {
       label: "Source → target",
       render: (source, row) => (
         <div className="max-w-56 whitespace-normal">
-          <p>{source?.qualified_name ?? "Unavailable"}</p>
+          {source?.asset_id ? (
+            <Link
+              to={`/assets/${source.asset_id}`}
+              className="text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8]"
+            >
+              {source.qualified_name}
+            </Link>
+          ) : (
+            <p>{source?.qualified_name ?? "Unavailable"}</p>
+          )}
           <p className="my-1 text-[10px] text-zinc-400" aria-hidden="true">to</p>
-          <p>{row.target_asset?.qualified_name ?? "Unavailable"}</p>
+          {row.target_asset?.asset_id ? (
+            <Link
+              to={`/assets/${row.target_asset.asset_id}`}
+              className="text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8]"
+            >
+              {row.target_asset.qualified_name}
+            </Link>
+          ) : (
+            <p>{row.target_asset?.qualified_name ?? "Unavailable"}</p>
+          )}
         </div>
       ),
     },

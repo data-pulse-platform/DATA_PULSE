@@ -336,7 +336,9 @@ export default function TrustCenterPage() {
                   </p>
                   <p className="mt-2 text-xs leading-5 text-zinc-500">
                     Classification is a presentation grouping: ≥80 is High trust, below 80 is
-                    Needs attention, and no stored score is Insufficient information.
+                    Needs attention, and no stored score is Insufficient information. It reflects
+                    persisted assessment evidence only and is distinct from the operational asset
+                    health shown on the Overview.
                   </p>
                 </section>
                 <Suspense fallback={<div className="min-h-56" role="status">Loading trust distribution…</div>}>

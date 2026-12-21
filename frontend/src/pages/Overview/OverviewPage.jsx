@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { Link } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import DataTable from "../../components/common/DataTable";
 import EmptyState from "../../components/common/EmptyState";
@@ -73,7 +74,8 @@ function HealthOverview({ assetHealth }) {
       <div className="mb-5">
         <h3 className="text-base font-600 text-ink">Data asset health</h3>
         <p className="mt-1 text-sm text-zinc-500">
-          Status is based on each asset’s latest batch and its recorded checks.
+          Operational health from each asset’s latest batch and its persisted quality results.
+          This is distinct from the persisted trust classification shown in the Trust Center.
         </p>
       </div>
       {assetHealth.total_assets === 0 ? (
@@ -173,8 +175,30 @@ export default function OverviewPage() {
   }, [loadOverview]);
 
   const jobColumns = [
-    { key: "batch_key", label: "Batch" },
-    { key: "asset_name", label: "Asset" },
+    {
+      key: "batch_key",
+      label: "Batch",
+      render: (batchKey, row) => (
+        <Link
+          to={`/monitoring?batch_id=${row.batch_id}`}
+          className="font-600 text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8D79B8]"
+        >
+          {batchKey}
+        </Link>
+      ),
+    },
+    {
+      key: "asset_name",
+      label: "Asset",
+      render: (assetName, row) => (
+        <Link
+          to={`/assets/${row.asset_id}`}
+          className="text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8D79B8]"
+        >
+          {assetName}
+        </Link>
+      ),
+    },
     {
       key: "status",
       label: "Status",
@@ -198,7 +222,12 @@ export default function OverviewPage() {
       label: "Incident",
       render: (title, row) => (
         <div className="max-w-xs whitespace-normal">
-          <p className="font-600 text-ink">{title}</p>
+          <Link
+            to={`/incidents/${row.incident_id}`}
+            className="font-600 text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8D79B8]"
+          >
+            {title}
+          </Link>
           <p className="mt-0.5 text-xs text-zinc-400">{row.asset_name ?? row.batch_key ?? "Unlinked"}</p>
         </div>
       ),

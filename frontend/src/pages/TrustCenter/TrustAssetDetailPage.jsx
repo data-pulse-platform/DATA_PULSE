@@ -388,13 +388,27 @@ export default function TrustAssetDetailPage() {
         title={asset?.qualified_name ?? "Trust assessment"}
         description="Inspect the persisted assessment, dimension results, and supporting evidence."
         action={
-          <Link
-            to="/trust"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
-          >
-            <ArrowLeft size={15} />
-            Trust Center
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/assets/${assetId}`}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
+            >
+              Asset detail
+            </Link>
+            <Link
+              to={`/monitoring?asset_id=${assetId}`}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
+            >
+              Monitoring
+            </Link>
+            <Link
+              to="/trust"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-600 text-ink transition hover:bg-zinc-50"
+            >
+              <ArrowLeft size={15} />
+              Trust Center
+            </Link>
+          </div>
         }
       />
 

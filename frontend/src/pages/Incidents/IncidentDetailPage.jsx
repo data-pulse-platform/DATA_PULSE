@@ -626,7 +626,14 @@ export default function IncidentDetailPage() {
         <Panel title="Related batch">
           {incident.batch ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <DetailValue label="Batch key">{incident.batch.batch_key}</DetailValue>
+              <DetailValue label="Batch key">
+                <Link
+                  to={`/monitoring?batch_id=${incident.batch.batch_id}`}
+                  className="text-[#65558A] underline decoration-[#C7B6E5] underline-offset-4 hover:text-ink"
+                >
+                  {incident.batch.batch_key}
+                </Link>
+              </DetailValue>
               <DetailValue label="Status">
                 <StatusBadge tone={statusTone(incident.batch.status)}>
                   {incident.batch.status}
@@ -660,6 +667,22 @@ export default function IncidentDetailPage() {
               <DetailValue label="Source system">{incident.asset.source_system}</DetailValue>
               <DetailValue label="Asset ID">
                 <span className="text-xs">{incident.asset.asset_id}</span>
+              </DetailValue>
+              <DetailValue label="Investigate">
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <Link
+                    to={`/trust/assets/${incident.asset.asset_id}`}
+                    className="text-[#65558A] underline decoration-[#C7B6E5] underline-offset-4 hover:text-ink"
+                  >
+                    Trust assessment
+                  </Link>
+                  <Link
+                    to="/lineage"
+                    className="text-[#65558A] underline decoration-[#C7B6E5] underline-offset-4 hover:text-ink"
+                  >
+                    Lineage
+                  </Link>
+                </div>
               </DetailValue>
             </div>
           ) : (

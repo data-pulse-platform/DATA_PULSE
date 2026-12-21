@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
@@ -299,10 +300,34 @@ export default function MonitoringDetailsPanel({ item, onClose }) {
           <h3 className="mt-1 break-words text-base font-700 text-ink">{item.batch_key}</h3>
           <p className="mt-1 break-all text-xs text-zinc-500">{item.batch_id}</p>
           <p className="mt-2 text-sm text-zinc-600">
-            {source?.qualified_name ?? "Source asset unavailable"}
+            {source?.asset_id ? (
+              <Link
+                to={`/assets/${source.asset_id}`}
+                className="text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8]"
+              >
+                {source.qualified_name}
+              </Link>
+            ) : (
+              source?.qualified_name ?? "Source asset unavailable"
+            )}
             <span className="mx-2 text-zinc-300" aria-hidden="true">→</span>
-            {target?.qualified_name ?? "Target asset unavailable"}
+            {target?.asset_id ? (
+              <Link
+                to={`/assets/${target.asset_id}`}
+                className="text-ink underline decoration-zinc-300 underline-offset-4 hover:decoration-[#8D79B8]"
+              >
+                {target.qualified_name}
+              </Link>
+            ) : (
+              target?.qualified_name ?? "Target asset unavailable"
+            )}
           </p>
+          <Link
+            to={`/incidents?search=${item.batch_id}`}
+            className="mt-2 inline-block text-xs font-600 text-[#65558A] underline decoration-[#C7B6E5] underline-offset-4 hover:text-ink"
+          >
+            View related incidents
+          </Link>
         </div>
         <button
           type="button"
